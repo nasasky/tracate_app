@@ -58,6 +58,24 @@ ALTER TABLE device_commands ADD COLUMN IF NOT EXISTS acked_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_device_commands_device_created
     ON device_commands (device_id, created_at DESC);
 
+-- 5. 多设备用户绑定与临时配网票据
+CREATE TABLE IF NOT EXISTS user_devices (
+    user_id    BIGINT       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    device_id  VARCHAR(128) NOT NULL REFERENCES devices(device_id) ON DELETE CASCADE,
+    alias      VARCHAR(128) NOT NULL DEFAULT '',
+    is_owner   BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, device_id)
+);
+
+CREATE TABLE IF NOT EXISTS device_bind_tickets (
+    token          VARCHAR(64)  PRIMARY KEY,
+    user_id        BIGINT       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    used_device_id VARCHAR(128) NOT NULL DEFAULT '',
+    expires_at     TIMESTAMPTZ  NOT NULL,
+    created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
 -- 4. 用户、角色、权限与动态菜单（RBAC）
 CREATE TABLE IF NOT EXISTS users (
     id            BIGSERIAL    PRIMARY KEY,

@@ -15,6 +15,7 @@ type Config struct {
 	MQTTPassword         string
 	MQTTStateTopic       string
 	MQTTAckTopic         string
+	MQTTBindTopic        string
 	MQTTCmdTopicFmt      string
 	DeviceOfflineTimeout time.Duration
 	CommandAckTimeout    time.Duration
@@ -45,6 +46,7 @@ func Load() Config {
 		MQTTPassword:         getEnv("MQTT_PASSWORD", ""),
 		MQTTStateTopic:       getEnv("MQTT_STATE_TOPIC", "device/+/state"),
 		MQTTAckTopic:         getEnv("MQTT_ACK_TOPIC", "device/+/ack"),
+		MQTTBindTopic:        getEnv("MQTT_BIND_TOPIC", "device/+/bind"),
 		MQTTCmdTopicFmt:      getEnv("MQTT_CMD_TOPIC_FMT", "device/%s/cmd"),
 		DeviceOfflineTimeout: time.Duration(offlineSec) * time.Second,
 		CommandAckTimeout:    time.Duration(ackTimeoutSec) * time.Second,

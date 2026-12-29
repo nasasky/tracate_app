@@ -14,6 +14,8 @@ import (
 type Device struct {
 	DeviceID    string          `json:"device_id"`
 	Name        string          `json:"name"`
+	Alias       string          `json:"alias,omitempty"`
+	IsOwner     bool            `json:"is_owner,omitempty"`
 	DeviceType  string          `json:"device_type"`
 	Online      bool            `json:"online"`
 	LastSeenAt  *time.Time      `json:"last_seen_at"`

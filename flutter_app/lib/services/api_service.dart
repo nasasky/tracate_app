@@ -100,4 +100,59 @@ class ApiService {
     final data = jsonDecode(resp.body) as Map<String, dynamic>;
     return CommandRecord.fromJson(data);
   }
+
+  Future<Map<String, dynamic>> createBindTicket() async {
+    final uri = Uri.parse('$baseUrl/api/v1/devices/bind-ticket');
+    final resp =
+        await http.post(uri, headers: _headers).timeout(const Duration(seconds: 6));
+    if (resp.statusCode == 401) throw UnauthorizedException();
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    if (resp.statusCode != 200) {
+      throw Exception(data['error']?.toString() ?? 'HTTP ${resp.statusCode}');
+    }
+    return data;
+  }
+
+  Future<void> bindDevice(String deviceId, {String alias = ''}) async {
+    final uri = Uri.parse('$baseUrl/api/v1/devices/bind');
+    final resp = await http
+        .post(
+          uri,
+          headers: _headers,
+          body: jsonEncode({'device_id': deviceId, 'alias': alias}),
+        )
+        .timeout(const Duration(seconds: 6));
+    if (resp.statusCode == 401) throw UnauthorizedException();
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    if (resp.statusCode != 200) {
+      throw Exception(data['error']?.toString() ?? 'HTTP ${resp.statusCode}');
+    }
+  }
+
+  Future<void> updateDeviceAlias(String deviceId, String alias) async {
+    final uri = Uri.parse('$baseUrl/api/v1/devices/$deviceId/alias');
+    final resp = await http
+        .put(
+          uri,
+          headers: _headers,
+          body: jsonEncode({'alias': alias}),
+        )
+        .timeout(const Duration(seconds: 6));
+    if (resp.statusCode == 401) throw UnauthorizedException();
+    if (resp.statusCode != 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      throw Exception(data['error']?.toString() ?? 'HTTP ${resp.statusCode}');
+    }
+  }
+
+  Future<void> unbindDevice(String deviceId) async {
+    final uri = Uri.parse('$baseUrl/api/v1/devices/$deviceId/bind');
+    final resp =
+        await http.delete(uri, headers: _headers).timeout(const Duration(seconds: 6));
+    if (resp.statusCode == 401) throw UnauthorizedException();
+    if (resp.statusCode != 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      throw Exception(data['error']?.toString() ?? 'HTTP ${resp.statusCode}');
+    }
+  }
 }

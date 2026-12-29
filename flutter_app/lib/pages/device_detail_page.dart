@@ -66,6 +66,80 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     }
   }
 
+  Future<void> _rename() async {
+    final ctrl = TextEditingController(text: widget.device.alias);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('修改设备别名'),
+        content: TextField(
+          controller: ctrl,
+          decoration: const InputDecoration(
+            hintText: '例如 客厅猫窝',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (updated == null || updated.isEmpty) return;
+    try {
+      await widget.api.updateDeviceAlias(widget.device.deviceId, updated);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('别名已更新')),
+      );
+      Navigator.pop(context, true);
+    } on UnauthorizedException {
+      if (mounted) widget.onLogout();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('更新失败: $e')),
+      );
+    }
+  }
+
+  Future<void> _unbind() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('解绑设备'),
+        content: Text('确定解绑 ${widget.device.displayName} (${widget.device.deviceId}) 吗？解绑后可重新配网绑定到其他账号。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('确认解绑'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.api.unbindDevice(widget.device.deviceId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('设备已解绑')),
+      );
+      Navigator.pop(context, true);
+    } on UnauthorizedException {
+      if (mounted) widget.onLogout();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('解绑失败: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.device;
@@ -74,8 +148,20 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFFFBF7F0),
         elevation: 0,
-        title: Text(d.deviceId, style: const TextStyle(color: Color(0xFF2B241E))),
+        title: Text(d.displayName, style: const TextStyle(color: Color(0xFF2B241E))),
         iconTheme: const IconThemeData(color: Color(0xFF2B241E)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: '重命名',
+            onPressed: _rename,
+          ),
+          IconButton(
+            icon: const Icon(Icons.link_off),
+            tooltip: '解绑设备',
+            onPressed: _unbind,
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

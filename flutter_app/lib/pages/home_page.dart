@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/device.dart';
 import '../services/api_service.dart';
+import 'add_device_page.dart';
 import 'device_detail_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -82,6 +83,22 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline, color: Color(0xFF5C5148)),
+            tooltip: '添加设备',
+            onPressed: () async {
+              final added = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AddDevicePage(
+                    api: widget.api,
+                    onLogout: widget.onLogout,
+                  ),
+                ),
+              );
+              if (added == true) _refresh();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh, color: Color(0xFF5C5148)),
             onPressed: _refresh,
@@ -187,13 +204,17 @@ class _HomePageState extends State<HomePage> {
                     title: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          d.deviceId,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF2B241E),
+                        Expanded(
+                          child: Text(
+                            d.displayName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF2B241E),
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
@@ -231,8 +252,8 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
-                    onTap: () {
-                      Navigator.push(
+                    onTap: () async {
+                      final changed = await Navigator.push<bool>(
                         context,
                         MaterialPageRoute(
                           builder: (_) => DeviceDetailPage(
@@ -242,6 +263,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                       );
+                      if (changed == true) _refresh();
                     },
                   ),
                 ),

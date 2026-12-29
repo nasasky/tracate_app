@@ -118,6 +118,12 @@ flowchart LR
   ```
 - **状态流转**：`queued` → `sent` → `acked` / `failed` / `timeout`（默认 10 秒未收到回执自动标记为 `timeout`）
 
+### 用户配网与设备绑定（Consumer Onboarding）
+
+- **SoftAP 配网**：ESP32 无 WiFi 配置、连接超时 15 秒、或长按板载 `BOOT` 键（GPIO 0）5 秒后，自动进入热点模式 **`PawNest-XXXXXX`**（LED 慢闪提示）。手机连接该热点后访问 `http://192.168.4.1/`（或由 Flutter App 调用 `POST http://192.168.4.1/provision`），下发 `ssid`、`password` 及 App 生成的 5 分钟绑定码 `bind_token`。
+- **NVS 持久化与自动认领**：配置保存至 ESP32 NVS（`Preferences`），重启联网后自动向 `device/<device_id>/bind` 发送 `{"bind_token":"..."}`；后端校验通过后写入 `user_devices` 并回传 `ack`，设备自动清除 `bind_token`。
+- **权限隔离**：`admin` 在 PC Web 查看全量设备；普通用户在 Flutter App **仅能查看和控制自己绑定的设备**，支持自定义别名（如「客厅猫窝」）与解绑。
+
 ---
 
 ## 五、技术路线图（Roadmap）

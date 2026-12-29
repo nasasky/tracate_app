@@ -29,6 +29,10 @@ type ackPayload struct {
 	Msg   string `json:"msg"`
 }
 
+type bindPayload struct {
+	BindToken string `json:"bind_token"`
+}
+
 type Client struct {
 	cfg    config.Config
 	store  *store.Store
@@ -72,6 +76,13 @@ func New(cfg config.Config, st *store.Store, hub *ws.Hub) *Client {
 		} else {
 			log.Printf("MQTT subscribed: %s", cfg.MQTTAckTopic)
 		}
+
+		bindToken := mc.Subscribe(cfg.MQTTBindTopic, 1, c.handleBindMessage)
+		if bindToken.Wait() && bindToken.Error() != nil {
+			log.Printf("MQTT subscribe %s error: %v", cfg.MQTTBindTopic, bindToken.Error())
+		} else {
+			log.Printf("MQTT subscribed: %s", cfg.MQTTBindTopic)
+		}
 	}
 
 	opts.OnConnectionLost = func(_ mqtt.Client, err error) {
@@ -114,6 +125,49 @@ func (c *Client) PublishCommand(deviceID string, payload json.RawMessage) (strin
 		return topic, fmt.Errorf("mqtt publish timeout")
 	}
 	return topic, token.Error()
+}
+
+func (c *Client) handleBindMessage(_ mqtt.Client, msg mqtt.Message) {
+	deviceID := parseDeviceIDFromTopic(msg.Topic(), "bind")
+	if deviceID == "" {
+		return
+	}
+
+	raw := msg.Payload()
+	var req bindPayload
+	if err := json.Unmarshal(raw, &req); err != nil || strings.TrimSpace(req.BindToken) == "" {
+		c.publishBindAck(deviceID, false, "missing bind_token")
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	userID, err := c.store.ConsumeBindTicketAndBind(ctx, req.BindToken, deviceID)
+	if err != nil {
+		log.Printf("MQTT bind failed (%s): %v", deviceID, err)
+		c.publishBindAck(deviceID, false, err.Error())
+		return
+	}
+
+	c.publishBindAck(deviceID, true, "bound")
+	c.hub.Broadcast("device_bound", map[string]interface{}{
+		"device_id": deviceID,
+		"user_id":   userID,
+	})
+}
+
+func (c *Client) publishBindAck(deviceID string, ok bool, msg string) {
+	if !c.IsConnected() {
+		return
+	}
+	payload, _ := json.Marshal(map[string]interface{}{
+		"cmd": "bind",
+		"ok":  ok,
+		"msg": msg,
+	})
+	topic := fmt.Sprintf("device/%s/ack", deviceID)
+	c.client.Publish(topic, 1, false, payload)
 }
 
 func (c *Client) handleAckMessage(_ mqtt.Client, msg mqtt.Message) {

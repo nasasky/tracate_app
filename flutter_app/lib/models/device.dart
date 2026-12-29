@@ -27,6 +27,8 @@ class UserInfo {
 class DeviceItem {
   final String deviceId;
   final String name;
+  final String alias;
+  final bool isOwner;
   final bool online;
   final DateTime? lastSeenAt;
   final Map<String, dynamic> lastPayload;
@@ -34,11 +36,14 @@ class DeviceItem {
   DeviceItem({
     required this.deviceId,
     required this.name,
+    this.alias = '',
+    this.isOwner = false,
     required this.online,
     required this.lastSeenAt,
     required this.lastPayload,
   });
 
+  String get displayName => alias.isNotEmpty ? alias : (name.isNotEmpty ? name : deviceId);
   int? get lightPct => (lastPayload['light_pct'] as num?)?.toInt();
   int? get ao => (lastPayload['ao'] as num?)?.toInt();
   bool? get isDark => lastPayload['is_dark'] as bool?;
@@ -50,6 +55,8 @@ class DeviceItem {
     return DeviceItem(
       deviceId: json['device_id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
+      alias: json['alias']?.toString() ?? '',
+      isOwner: json['is_owner'] == true,
       online: json['online'] == true,
       lastSeenAt: json['last_seen_at'] != null
           ? DateTime.tryParse(json['last_seen_at'].toString())

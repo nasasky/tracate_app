@@ -61,9 +61,13 @@ func NewRouter(st *store.Store, mc *mqttclient.Client, hub *ws.Hub, jwtSecret st
 			authed.GET("/permissions", s.handleListPermissions)
 			authed.GET("/ws", s.handleWS)
 
-			// 设备与遥测
+			// 设备与遥测（含多设备绑定与数据隔离）
 			authed.GET("/devices", s.requirePerm("device:read"), s.handleListDevices)
+			authed.POST("/devices/bind-ticket", s.requirePerm("device:read"), s.handleCreateBindTicket)
+			authed.POST("/devices/bind", s.requirePerm("device:read"), s.handleBindDevice)
 			authed.GET("/devices/:id", s.requirePerm("device:read"), s.handleGetDevice)
+			authed.PUT("/devices/:id/alias", s.requirePerm("device:read"), s.handleUpdateDeviceAlias)
+			authed.DELETE("/devices/:id/bind", s.requirePerm("device:read"), s.handleUnbindDevice)
 			authed.GET("/devices/:id/telemetry", s.requirePerm("device:read"), s.handleQueryTelemetry)
 			authed.GET("/devices/:id/commands", s.requirePerm("device:read"), s.handleListCommands)
 			authed.POST("/devices/:id/commands", s.requirePerm("device:control"), s.handleSendCommand)
@@ -113,7 +117,8 @@ func (s *Server) handleHealth(c *gin.Context) {
 }
 
 func (s *Server) handleListDevices(c *gin.Context) {
-	devices, err := s.store.ListDevices(c.Request.Context())
+	access, isAdmin := getCurrentAccess(c)
+	devices, err := s.store.ListDevicesForUser(c.Request.Context(), access.User.ID, isAdmin)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -121,8 +126,25 @@ func (s *Server) handleListDevices(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": devices})
 }
 
+func (s *Server) ensureDeviceAccess(c *gin.Context, deviceID string) bool {
+	access, isAdmin := getCurrentAccess(c)
+	allowed, err := s.store.CanUserAccessDevice(c.Request.Context(), access.User.ID, isAdmin, deviceID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return false
+	}
+	if !allowed {
+		c.JSON(http.StatusForbidden, gin.H{"error": store.ErrDeviceAccessDenied.Error()})
+		return false
+	}
+	return true
+}
+
 func (s *Server) handleGetDevice(c *gin.Context) {
 	deviceID := c.Param("id")
+	if !s.ensureDeviceAccess(c, deviceID) {
+		return
+	}
 	d, err := s.store.GetDevice(c.Request.Context(), deviceID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -137,6 +159,9 @@ func (s *Server) handleGetDevice(c *gin.Context) {
 
 func (s *Server) handleQueryTelemetry(c *gin.Context) {
 	deviceID := c.Param("id")
+	if !s.ensureDeviceAccess(c, deviceID) {
+		return
+	}
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "120"))
 
 	var fromPtr, toPtr *time.Time
@@ -165,6 +190,9 @@ type sendCommandRequest struct {
 
 func (s *Server) handleSendCommand(c *gin.Context) {
 	deviceID := c.Param("id")
+	if !s.ensureDeviceAccess(c, deviceID) {
+		return
+	}
 	var req sendCommandRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body: " + err.Error()})
@@ -223,6 +251,9 @@ func (s *Server) handleSendCommand(c *gin.Context) {
 
 func (s *Server) handleListCommands(c *gin.Context) {
 	deviceID := c.Param("id")
+	if !s.ensureDeviceAccess(c, deviceID) {
+		return
+	}
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
 	items, err := s.store.ListCommands(c.Request.Context(), deviceID, limit)
 	if err != nil {
