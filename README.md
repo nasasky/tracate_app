@@ -6,6 +6,31 @@
 
 ---
 
+## 视觉预览（产品设计 & 软件界面）
+
+### 1. 产品概念图（PawNest 3D · Maker Edition）
+
+![PawNest 3D 主视觉概念图](docs/screenshots/product-hero.jpg)
+
+### 2. 结构设计：干湿分离三视图与 3D 打印爆炸分件图
+
+![PawNest 3D 干湿分离三视图与爆炸分件图](docs/screenshots/product-exploded.jpg)
+
+<details>
+<summary>展开查看 v1 初版爆炸结构图</summary>
+
+![PawNest 3D v1 初版爆炸结构图](docs/screenshots/product-exploded-v1.jpg)
+
+</details>
+
+### 3. 软件界面预览
+
+| Flutter 移动端（Android 实测截图） | PC Web 管理台（`http://localhost:5173/`） |
+| :---: | :---: |
+| <img src="docs/screenshots/app-login.png" alt="PawNest 3D Flutter 登录界面" width="260" /> | 暖奶油 + 原木棕 + 珊瑚粉主题：<br>• 双栏登录页（支持「产品实景 / 结构图解」切换）<br>• 仿机身 OLED 顶栏状态条（DB / MQTT / WS）<br>• 监控总览 KPI 卡片 + ECharts 光照双轴实时曲线<br>• 设备台账、IoT 指令与 ACK 回执、账号/角色/动态菜单 |
+
+---
+
 ## 一、产品亮点（宣传核心卖点）
 
 - **暖系家居美学，告别工业塑料感**
