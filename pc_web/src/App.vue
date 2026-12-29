@@ -109,9 +109,9 @@
           <!-- 产品氛围欢迎条 -->
           <div class="hero-strip">
             <div class="hero-strip-left">
-              <div class="hero-eyebrow">实时云边协同 · ESP32-LIGHT-001</div>
+              <div class="hero-eyebrow">多设备云边协同 · {{ selectedDeviceId || '等待设备接入' }}</div>
               <h2>欢迎回到 PawNest 3D 控制台</h2>
-              <p>实时汇聚猫窝环境光照、设备在线心跳与 IoT 控制回执。</p>
+              <p>支持多台设备自动发现接入，实时汇聚各猫窝光照遥测、在线心跳与 IoT 控制回执。</p>
             </div>
             <div class="hero-strip-right">
               <div class="hero-oled">
@@ -281,8 +281,23 @@
                   </div>
                 </template>
                 <el-form label-position="top">
-                  <el-form-item label="目标设备 ID">
-                    <el-input v-model="selectedDeviceId" placeholder="例如 esp32-light-001" />
+                  <el-form-item label="目标设备">
+                    <el-select
+                      v-model="selectedDeviceId"
+                      filterable
+                      allow-create
+                      default-first-option
+                      placeholder="选择或输入设备 ID"
+                      style="width: 100%"
+                      @change="refreshDevices"
+                    >
+                      <el-option
+                        v-for="d in devices"
+                        :key="d.device_id"
+                        :label="`${d.device_id}${d.online ? ' (在线)' : ' (离线)'}`"
+                        :value="d.device_id"
+                      />
+                    </el-select>
                   </el-form-item>
                   <el-form-item label="快捷指令">
                     <div class="preset-btns">
@@ -397,7 +412,7 @@ const activePath = ref('/dashboard')
 
 const health = ref<HealthStatus | null>(null)
 const devices = ref<DeviceItem[]>([])
-const selectedDeviceId = ref<string>('esp32-light-001')
+const selectedDeviceId = ref<string>('')
 const telemetry = ref<TelemetryPoint[]>([])
 const commands = ref<CommandRecord[]>([])
 const cmdText = ref('{\n  "cmd": "led",\n  "state": "on"\n}')
@@ -476,7 +491,8 @@ async function refreshDevices() {
   try {
     devices.value = await fetchDevices()
     if (!selectedDeviceId.value && devices.value.length > 0) {
-      selectedDeviceId.value = devices.value[0].device_id
+      const firstOnline = devices.value.find((d) => d.online)
+      selectedDeviceId.value = (firstOnline ?? devices.value[0]).device_id
     }
     if (selectedDeviceId.value) {
       const [pts, cmds] = await Promise.all([

@@ -97,20 +97,22 @@ flowchart LR
 
 ---
 
-## 四、通信协议与指令生命周期
+## 四、多设备接入与通信协议（Multi-Device Fleet）
+
+本项目原生面向 **多设备并发接入与集中管理** 设计：每台设备使用唯一的 `device_id`（ESP32 固件留空 `DEVICE_ID_OVERRIDE` 时，启动后会自动基于芯片 **eFuse MAC** 生成唯一 ID，例如 `pawnest-a1b2c3`，**同一份固件可直接批量烧录多台设备**）；后端通过 MQTT 通配符自动发现并注册新设备。
 
 - **MQTT Broker**：`tcp://106.53.203.219:1883`
-- **上行遥测** `device/+/state`（默认每 2 秒上报）
+- **上行遥测** `device/+/state`（每台设备独立路由，默认每 2 秒上报）
   ```json
   {"ao": 1264, "light_pct": 69, "is_dark": false, "led_on": false, "interval_ms": 2000}
   ```
-- **下行控制** `device/<device_id>/cmd`（后端自动注入 `cmd_id`）
+- **下行控制** `device/<device_id>/cmd`（后端按目标设备精准路由并自动注入 `cmd_id`）
   ```json
   {"cmd": "led", "state": "on", "cmd_id": 12}
   {"cmd": "set_interval", "ms": 2000, "cmd_id": 13}
   {"cmd": "status", "cmd_id": 14}
   ```
-- **控制回执** `device/<device_id>/ack`
+- **控制回执** `device/+/ack`（自动回传 `device/<device_id>/ack` 并按 `cmd_id` 关联）
   ```json
   {"cmd_id": 12, "cmd": "led", "ok": true, "msg": "led on", "led_on": true, "interval_ms": 2000}
   ```

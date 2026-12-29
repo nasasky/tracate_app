@@ -13,10 +13,14 @@ const uint16_t MQTT_PORT = 1883;
 const char* MQTT_USER = "";
 const char* MQTT_PASSWORD = "";
 
-const char* MQTT_CLIENT_ID = "esp32-light-001";
-const char* MQTT_TOPIC_CMD = "device/esp32-light-001/cmd";
-const char* MQTT_TOPIC_STATE = "device/esp32-light-001/state";
-const char* MQTT_TOPIC_ACK = "device/esp32-light-001/ack";
+// 可选：手动指定设备 ID（留空则自动基于 ESP32 芯片 MAC 生成唯一 ID，支持多设备直接烧录同一份固件）
+const char* DEVICE_ID_OVERRIDE = "";
+
+String deviceId;
+String mqttClientId;
+String mqttTopicCmd;
+String mqttTopicState;
+String mqttTopicAck;
 
 // 板载 LED（常见 ESP32 DevKit 为 GPIO 2，如不同请按开发板修改）
 const int LED_PIN = 2;
@@ -78,7 +82,7 @@ void publishLightState() {
   Serial.println(payload);
 
   if (client.connected()) {
-    bool ok = client.publish(MQTT_TOPIC_STATE, payload);
+    bool ok = client.publish(mqttTopicState.c_str(), payload);
     if (!ok) {
       Serial.println("MQTT publish failed");
     }
@@ -101,7 +105,7 @@ void publishAck(long cmdId, const char* cmd, bool ok, const char* msg) {
   }
   Serial.print("ACK -> ");
   Serial.println(ack);
-  client.publish(MQTT_TOPIC_ACK, ack);
+  client.publish(mqttTopicAck.c_str(), ack);
 }
 
 // 轻量 JSON 字段提取（无额外库依赖，适用于简单扁平 JSON）
@@ -160,9 +164,29 @@ void setup() {
     Serial.print(".");
   }
 
+  // 生成多设备唯一 ID（例如 pawnest-a1b2c3）
+  if (DEVICE_ID_OVERRIDE[0] != '\0') {
+    deviceId = String(DEVICE_ID_OVERRIDE);
+  } else {
+    uint64_t chipId = ESP.getEfuseMac();
+    char idBuf[32];
+    snprintf(idBuf, sizeof(idBuf), "pawnest-%06llx", (unsigned long long)(chipId & 0xFFFFFFULL));
+    deviceId = String(idBuf);
+  }
+  mqttClientId = deviceId;
+  mqttTopicState = "device/" + deviceId + "/state";
+  mqttTopicCmd = "device/" + deviceId + "/cmd";
+  mqttTopicAck = "device/" + deviceId + "/ack";
+
   Serial.println();
   Serial.print("WiFi connected, IP: ");
   Serial.println(WiFi.localIP());
+  Serial.print("Device ID: ");
+  Serial.println(deviceId);
+  Serial.print("State Topic: ");
+  Serial.println(mqttTopicState);
+  Serial.print("Cmd Topic: ");
+  Serial.println(mqttTopicCmd);
 
   client.setServer(MQTT_HOST, MQTT_PORT);
   client.setBufferSize(512);
@@ -242,14 +266,14 @@ void reconnect() {
 
   bool ok;
   if (MQTT_USER[0] != '\0') {
-    ok = client.connect(MQTT_CLIENT_ID, MQTT_USER, MQTT_PASSWORD);
+    ok = client.connect(mqttClientId.c_str(), MQTT_USER, MQTT_PASSWORD);
   } else {
-    ok = client.connect(MQTT_CLIENT_ID);
+    ok = client.connect(mqttClientId.c_str());
   }
 
   if (ok) {
     Serial.println("MQTT connected");
-    client.subscribe(MQTT_TOPIC_CMD);
+    client.subscribe(mqttTopicCmd.c_str());
   } else {
     Serial.print("MQTT connect failed, state: ");
     Serial.println(client.state());
